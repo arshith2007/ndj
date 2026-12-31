@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NeuroDJ 3D — Smart AI DJ Studio</title>
+  <link rel="stylesheet" href="style.css" />
+  <!-- Three.js for real-time 3D audio-reactive backgrounds -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+</head>
+<body>
+  <!-- Fullscreen 3D Background Canvas -->
+  <canvas id="bg-3d-canvas"></canvas>
+  <div class="bg-vignette"></div>
+
+  <!-- Top Navigation / Status Bar -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-logo">ND</div>
+      <div>
+        <h1>NEURO<span>DJ</span> 3D</h1>
+        <p class="subtitle">AI-Assisted Dual-Deck Web Studio</p>
+      </div>
+    </div>
+
+    <div class="scene-indicator">
+      <span class="badge-dot"></span>
+      <span>3D SCENE: <strong id="current-scene-name">Neon Warp Tunnel</strong></span>
+      <button id="btn-next-scene" class="btn-mini" title="Switch 3D Scene (V)">Next 3D</button>
+    </div>
+
+    <div class="top-controls">
+      <button id="btn-auto-dj" class="btn-pill active" title="Auto-mix next track using AI cue points">
+        <span class="dot"></span> AUTO-DJ AI: ON
+      </button>
+      <button id="btn-smart-next" class="btn-glow" title="Smooth AI transition right now (Space / N)">
+        ⚡ SMOOTH NEXT
+      </button>
+    </div>
+  </header>
+
+  <!-- Main DJ Workspace -->
+  <main class="workspace">
+    <!-- Left Column: Dual Decks + Mixer -->
+    <section class="decks-container">
+      <!-- DECK A -->
+      <div class="deck glass-panel" id="deck-a">
+        <div class="deck-header">
+          <span class="deck-label deck-a-color">DECK A</span>
+          <span class="deck-status" id="status-a">IDLE</span>
+          <span class="deck-bpm" id="bpm-a">-- BPM</span>
+        </div>
+
+        <div class="track-info">
+          <div class="track-title" id="title-a">No Track Loaded</div>
+          <div class="track-meta" id="meta-a">Load a folder, YouTube, or Spotify playlist</div>
+        </div>
+
+        <!-- Visual Jog Wheel & Waveform -->
+        <div class="deck-visual-row">
+          <div class="jog-wheel" id="jog-a">
+            <div class="jog-ring">
+              <div class="jog-marker"></div>
+              <div class="jog-center">
+                <span>A</span>
+              </div>
+            </div>
+          </div>
+          <div class="waveform-box">
+            <canvas id="wave-a" width="320" height="84"></canvas>
+            <div class="time-row">
+              <span id="time-curr-a">0:00</span>
+              <span class="ai-cue-tag" id="cue-tag-a">AI Cue: --</span>
+              <span id="time-dur-a">0:00</span>
+            </div>
+            <input type="range" id="seek-a" class="seek-slider" min="0" max="100" value="0" step="0.1" />
+          </div>
+        </div>
+
+        <!-- Deck A Controls -->
+        <div class="deck-controls">
+          <button id="play-a" class="btn-deck play-btn">▶ PLAY</button>
+          <button id="cue-a" class="btn-deck">CUE</button>
+          <button id="sync-a" class="btn-deck">SYNC</button>
+          <div class="pitch-control">
+            <label>SPEED <span id="rate-val-a">1.00x</span></label>
+            <input type="range" id="rate-a" min="0.7" max="1.3" step="0.01" value="1" />
+          </div>
+        </div>
+
+        <!-- Deck A 3-Band EQ -->
+        <div class="eq-row">
+          <div class="eq-knob">
+            <label>LOW</label>
+            <input type="range" id="eq-low-a" min="-18" max="12" value="0" step="0.5" />
+          </div>
+          <div class="eq-knob">
+            <label>MID</label>
+            <input type="range" id="eq-mid-a" min="-18" max="12" value="0" step="0.5" />
+          </div>
+          <div class="eq-knob">
+            <label>HIGH</label>
+            <input type="range" id="eq-high-a" min="-18" max="12" value="0" step="0.5" />
+          </div>
+          <div class="eq-knob">
+            <label>VOL</label>
+            <input type="range" id="vol-a" min="0" max="1" value="0.9" step="0.01" />
+          </div>
+        </div>
+      </div>
+
+      <!-- CENTER MIXER & AI ENGINE -->
+      <div class="mixer glass-panel">
+        <div class="mixer-title">AI MIXER</div>
+
+        <!-- Live Master Visualizer -->
+        <canvas id="master-spectrum" width="220" height="72"></canvas>
+
+        <!-- Transition Speed / Style -->
+        <div class="mixer-setting">
+          <label>AI MIX DURATION: <strong id="mix-dur-val">2.5s</strong></label>
+          <input type="range" id="mix-duration" min="0.8" max="8" step="0.1" value="2.5" />
+        </div>
+
+        <div class="mixer-setting">
+          <label>AI ENTRY POINT (WHERE TO START)</label>
+          <select id="ai-entry-mode">
+            <option value="smart" selected>Smart AI (Best Drop / Hot Cue)</option>
+            <option value="drop">Main Drop / Chorus</option>
+            <option value="random">Random High-Energy Part</option>
+            <option value="mid">Mid / Peak Section</option>
+            <option value="intro">Intro (From Beginning)</option>
+          </select>
+        </div>
+
+        <div class="mixer-setting">
+          <label>TRANSITION STYLE</label>
+          <select id="mix-style">
+            <option value="smart">Smart AI Beat & EQ Swap</option>
+            <option value="fast">Fast Club Cut (Snap)</option>
+            <option value="filter">Filter Sweep Fade</option>
+            <option value="smooth">Smooth Liquid Blend</option>
+          </select>
+        </div>
+
+        <!-- Crossfader -->
+        <div class="crossfader-box">
+          <div class="cf-labels">
+            <span class="deck-a-color">A</span>
+            <span>CROSSFADER</span>
+            <span class="deck-b-color">B</span>
+          </div>
+          <input type="range" id="crossfader" min="-1" max="1" step="0.01" value="-1" />
+        </div>
+
+        <!-- AI Status Log -->
+        <div class="ai-brain-box">
+          <div class="ai-brain-header">
+            <span class="pulse-ring"></span>
+            <span>MINI AI ANALYZER</span>
+          </div>
+          <div id="ai-log" class="ai-log">Ready. Load songs to analyze BPM, energy drops, and mix-out timing.</div>
+        </div>
+
+        <!-- Master Volume -->
+        <div class="mixer-setting">
+          <label>MASTER OUTPUT <span id="master-vol-val">90%</span></label>
+          <input type="range" id="master-vol" min="0" max="1" step="0.01" value="0.9" />
+        </div>
+      </div>
+
+      <!-- DECK B -->
+      <div class="deck glass-panel" id="deck-b">
+        <div class="deck-header">
+          <span class="deck-label deck-b-color">DECK B</span>
+          <span class="deck-status" id="status-b">IDLE</span>
+          <span class="deck-bpm" id="bpm-b">-- BPM</span>
+        </div>
+
+        <div class="track-info">
+          <div class="track-title" id="title-b">No Track Loaded</div>
+          <div class="track-meta" id="meta-b">Load a folder, YouTube, or Spotify playlist</div>
+        </div>
+
+        <div class="deck-visual-row">
+          <div class="jog-wheel" id="jog-b">
+            <div class="jog-ring deck-b-ring">
+              <div class="jog-marker"></div>
+              <div class="jog-center">
+                <span>B</span>
+              </div>
+            </div>
+          </div>
+          <div class="waveform-box">
+            <canvas id="wave-b" width="320" height="84"></canvas>
+            <div class="time-row">
+              <span id="time-curr-b">0:00</span>
+              <span class="ai-cue-tag" id="cue-tag-b">AI Cue: --</span>
+              <span id="time-dur-b">0:00</span>
+            </div>
+            <input type="range" id="seek-b" class="seek-slider" min="0" max="100" value="0" step="0.1" />
+          </div>
+        </div>
+
+        <div class="deck-controls">
+          <button id="play-b" class="btn-deck play-btn">▶ PLAY</button>
+          <button id="cue-b" class="btn-deck">CUE</button>
+          <button id="sync-b" class="btn-deck">SYNC</button>
+          <div class="pitch-control">
+            <label>SPEED <span id="rate-val-b">1.00x</span></label>
+            <input type="range" id="rate-b" min="0.7" max="1.3" step="0.01" value="1" />
+          </div>
+        </div>
+
+        <div class="eq-row">
+          <div class="eq-knob">
+            <label>LOW</label>
+            <input type="range" id="eq-low-b" min="-18" max="12" value="0" step="0.5" />
+          </div>
+          <div class="eq-knob">
+            <label>MID</label>
+            <input type="range" id="eq-mid-b" min="-18" max="12" value="0" step="0.5" />
+          </div>
+          <div class="eq-knob">
+            <label>HIGH</label>
+            <input type="range" id="eq-high-b" min="-18" max="12" value="0" step="0.5" />
+          </div>
+          <div class="eq-knob">
+            <label>VOL</label>
+            <input type="range" id="vol-b" min="0" max="1" value="0.9" step="0.01" />
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Bottom Section: Media Sources + Stream Embed + Playlist Queue -->
+    <section class="library-grid">
+      <!-- Import Panel -->
+      <div class="glass-panel source-panel">
+        <h2>ADD MUSIC SOURCE</h2>
+
+        <div class="upload-actions">
+          <label class="btn-upload">
+            📁 Add Local Folder
+            <input type="file" id="folder-input" webkitdirectory directory multiple accept="audio/*" hidden />
+          </label>
+          <label class="btn-upload secondary">
+            🎵 Add Audio Files
+            <input type="file" id="files-input" multiple accept="audio/*" hidden />
+          </label>
+        </div>
+
+        <div class="url-loader">
+          <label>YouTube or Spotify Playlist / Song URL</label>
+          <div class="url-row">
+            <input type="text" id="stream-url" placeholder="Paste YouTube or Spotify link..." />
+            <button id="btn-add-url" class="btn-accent">ADD</button>
+          </div>
+          <p class="hint">
+            Tip: Local folders get full AI waveform, BPM & instant EQ-swap mixing. YouTube & Spotify links open inside the integrated DJ stream deck below.
+          </p>
+        </div>
+
+        <!-- Integrated Stream Embed Container (for YouTube / Spotify) -->
+        <div id="stream-deck" class="stream-deck hidden">
+          <div class="stream-deck-bar">
+            <span id="stream-label">STREAM DECK</span>
+            <button id="btn-close-stream" class="btn-mini">Hide</button>
+          </div>
+          <div id="stream-embed-wrap"></div>
+        </div>
+      </div>
+
+      <!-- Playlist Queue -->
+      <div class="glass-panel queue-panel">
+        <div class="queue-header">
+          <h2>PLAYLIST QUEUE (<span id="queue-count">0</span>)</h2>
+          <div class="queue-actions">
+            <button id="btn-analyze-all" class="btn-mini">🧠 AI Scan All</button>
+            <button id="btn-shuffle" class="btn-mini">🔀 Shuffle</button>
+            <button id="btn-clear" class="btn-mini danger">Clear</button>
+          </div>
+        </div>
+
+        <div id="queue-list" class="queue-list">
+          <div class="queue-empty">
+            Drop audio files/folders here or click <strong>Add Local Folder</strong> / paste a YouTube or Spotify URL.
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <span>Shortcuts: <strong>N</strong> / <strong>Space</strong> = Smooth AI Next &nbsp;|&nbsp; <strong>V</strong> = Next 3D Background &nbsp;|&nbsp; <strong>A / B</strong> = Toggle Deck</span>
+    <span>NeuroDJ 3D &bull; Runs 100% in your browser</span>
+  </footer>
+
+  <!-- Scripts -->
+  <script src="js/visuals3d.js"></script>
+  <script src="js/ai-engine.js"></script>
+  <script src="js/audio-engine.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
